@@ -6,8 +6,8 @@ namespace PhpIssuesChecker\Cli;
 
 use PhpIssuesChecker\Checker;
 use PhpIssuesChecker\Data\DataProvider;
-use PhpIssuesChecker\FpmEndpointInstaller;
 use PhpIssuesChecker\Finding;
+use PhpIssuesChecker\FpmEndpointInstaller;
 use PhpIssuesChecker\Options;
 use PhpIssuesChecker\Report\JsonReporter;
 use PhpIssuesChecker\Report\TextReporter;

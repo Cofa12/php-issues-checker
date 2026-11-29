@@ -6,6 +6,7 @@ namespace PhpIssuesChecker\Cli;
 
 use PhpIssuesChecker\Checker;
 use PhpIssuesChecker\Data\DataProvider;
+use PhpIssuesChecker\FpmEndpointInstaller;
 use PhpIssuesChecker\Finding;
 use PhpIssuesChecker\Options;
 use PhpIssuesChecker\Report\JsonReporter;
@@ -13,7 +14,7 @@ use PhpIssuesChecker\Report\TextReporter;
 
 final class Application
 {
-    public const VERSION = '0.2.1';
+    public const VERSION = '0.2.2';
 
     public const EXIT_OK = 0;
     public const EXIT_ISSUES = 1;
@@ -63,6 +64,18 @@ final class Application
 
             return self::EXIT_OK;
         }
+        if ($parsed['install-fpm-endpoint'] !== null) {
+            try {
+                $token = (new FpmEndpointInstaller())->install($parsed['install-fpm-endpoint']);
+            } catch (\Throwable $e) {
+                fwrite($this->stderr, 'Error: ' . $e->getMessage() . PHP_EOL);
+
+                return self::EXIT_ERROR;
+            }
+            fwrite($this->stdout, "FPM report endpoint installed.\nSet PHP_ISSUES_CHECKER_TOKEN in the FPM pool to this value:\n{$token}\nThen restart FPM. Send it as an Authorization: Bearer token over HTTPS.\nRemove the endpoint file and token when finished.\n");
+
+            return self::EXIT_OK;
+        }
 
         /** @var Options $options */
         $options = $parsed['options'];
@@ -90,12 +103,12 @@ final class Application
     /**
      * @param string[] $args
      *
-     * @return array{help: bool, version: bool, format: string, compact: bool, color: ?bool, options: Options}
+     * @return array{help: bool, version: bool, install-fpm-endpoint: ?string, format: string, compact: bool, color: ?bool, options: Options}
      */
     private function parse(array $args): array
     {
         $options = new Options();
-        $result = ['help' => false, 'version' => false, 'format' => 'text', 'compact' => false, 'color' => null, 'options' => $options];
+        $result = ['help' => false, 'version' => false, 'install-fpm-endpoint' => null, 'format' => 'text', 'compact' => false, 'color' => null, 'options' => $options];
 
         foreach ($args as $arg) {
             [$name, $value] = array_pad(explode('=', $arg, 2), 2, null);
@@ -107,6 +120,12 @@ final class Application
                 case '-V':
                 case '--version':
                     $result['version'] = true;
+                    break;
+                case '--install-fpm-endpoint':
+                    if ($value === null || $value === '') {
+                        throw new \InvalidArgumentException('--install-fpm-endpoint needs an absolute destination path.');
+                    }
+                    $result['install-fpm-endpoint'] = $value;
                     break;
                 case '--format':
                     if (!in_array($value, ['text', 'json'], true)) {
@@ -197,6 +216,7 @@ Options:
   --compact                 Group CVEs and print one line per issue
   --offline                 Do not download data; use the bundled snapshot
   --color / --no-color      Force or disable colours
+  --install-fpm-endpoint=PATH  Install an opt-in, token-protected FPM report script
   -h, --help                Show this help
   -V, --version             Show the version
 
